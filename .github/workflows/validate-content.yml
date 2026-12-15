@@ -57,3 +57,21 @@ jobs:
               sys.exit(1)
           print("Content validation passed.")
           PY
+
+      - name: Validate staging SEO isolation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          class Check(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.robots = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == 'meta' and a.get('name', '').lower() == 'robots':
+                      self.robots.extend(a.get('content', '').lower().replace(',', ' ').split())
+          check = Check(); check.feed(Path('index.html').read_text(encoding='utf-8'))
+          assert 'noindex' in check.robots, 'Staging must never be indexable'
+          assert 'sitemap:' not in Path('robots.txt').read_text().lower(), 'Do not advertise staging sitemap'
+          PY
